@@ -1,0 +1,33 @@
+import { NextRequest, NextResponse } from "next/server";
+import { fetchInstrumentMarketStructure } from "@/lib/marketClient";
+import type { InstrumentStructureResponse } from "@/types/entry-sniffer";
+
+function normalizeSymbol(raw: string | null): string | null {
+  if (!raw) return null;
+  const s = raw.trim().toUpperCase();
+  return /^[A-Z0-9]{2,20}USDT$/.test(s) ? s : null;
+}
+
+export async function GET(req: NextRequest) {
+  const symbol = normalizeSymbol(req.nextUrl.searchParams.get("symbol"));
+  if (!symbol) {
+    return NextResponse.json(
+      { error: "Invalid or missing symbol. Example: SOLUSDT" },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const instrumentMarketStructure =
+      await fetchInstrumentMarketStructure(symbol);
+    const body: InstrumentStructureResponse = {
+      symbol,
+      instrumentMarketStructure,
+    };
+    return NextResponse.json(body);
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Failed to fetch instrument structure";
+    return NextResponse.json({ error: message }, { status: 502 });
+  }
+}
